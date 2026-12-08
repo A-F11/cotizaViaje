@@ -1,4 +1,4 @@
-const API = '/api'
+const API = `${import.meta.env.BASE_URL}api`
 
 async function request(path, { method = 'GET', body } = {}) {
   const options = { method, credentials: 'include' }

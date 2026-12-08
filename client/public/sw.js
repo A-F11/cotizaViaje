@@ -1,4 +1,4 @@
-const CACHE = 'cotizaviaje-v1'
+const CACHE = 'cotizaviaje-v2'
 const RECURSOS = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png']
 
 self.addEventListener('install', (event) => {
@@ -18,8 +18,20 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return
-  if (event.request.url.startsWith(new URL('/api/', self.location.origin).href)) return
+  const esApi = event.request.url.startsWith(new URL('/api/', self.location.origin).href)
+
+  if (event.request.method !== 'GET') {
+    if (!esApi) return
+    event.respondWith(
+      fetch(event.request).catch(() => new Response(
+        JSON.stringify({ message: 'Sin conexión', data: null, error: true }),
+        { status: 503, headers: { 'Content-Type': 'application/json;charset=UTF-8' } }
+      ))
+    )
+    return
+  }
+
+  if (esApi) return
 
   event.respondWith(
     fetch(event.request)

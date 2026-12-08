@@ -30,7 +30,7 @@ data "aws_ami" "ubuntu" {
 
 resource "aws_security_group" "cotizaviaje" {
   name        = "cotizaviaje-sg"
-  description = "Solo 80, 443, 8080 y 3306; SSH restringido a CIDRs de administracion"
+  description = "Puertos 22, 80, 443 y 8080; MySQL permanece interno en Docker"
 
   ingress {
     description = "HTTP"
@@ -54,14 +54,6 @@ resource "aws_security_group" "cotizaviaje" {
     to_port     = 8080
     protocol    = "tcp"
     cidr_blocks = var.jenkins_cidrs
-  }
-
-  ingress {
-    description = "MySQL"
-    from_port   = 3306
-    to_port     = 3306
-    protocol    = "tcp"
-    cidr_blocks = var.db_cidrs
   }
 
   ingress {

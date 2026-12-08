@@ -28,19 +28,13 @@ variable "duckdns_token" {
 }
 
 variable "admin_cidrs" {
-  description = "CIDRs con acceso SSH"
+  description = "CIDRs con acceso SSH; restringir a la IP del administrador en produccion"
   type        = list(string)
-  default     = []
+  default     = ["0.0.0.0/0"]
 }
 
 variable "jenkins_cidrs" {
-  description = "CIDRs con acceso a Jenkins"
+  description = "CIDRs con acceso a Jenkins; debe permitir los webhooks de GitHub"
   type        = list(string)
-  default     = []
-}
-
-variable "db_cidrs" {
-  description = "CIDRs con acceso a MySQL"
-  type        = list(string)
-  default     = []
+  default     = ["0.0.0.0/0"]
 }

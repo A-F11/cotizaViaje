@@ -1,0 +1,44 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Pruebas') {
+            steps {
+                sh 'mvn -B verify'
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Despliegue entorno prod') {
+            when {
+                branch 'prod'
+            }
+            steps {
+                sshagent(credentials: ['ec2-ssh']) {
+                    withCredentials([
+                        string(credentialsId: 'ec2-host', variable: 'EC2_HOST'),
+                        string(credentialsId: 'ssh-user', variable: 'SSH_USER'),
+                        file(credentialsId: 'cotizaviaje-env', variable: 'ENV_FILE')
+                    ]) {
+                        sh '''
+                            cp "$ENV_FILE" .env.despliegue
+                            scp -o StrictHostKeyChecking=accept-new .env.despliegue ${SSH_USER}@${EC2_HOST}:/opt/cotizaviaje/.env
+                            ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${EC2_HOST} \
+                              "cd /opt/cotizaviaje && bash infra/deploy.sh prod"
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}

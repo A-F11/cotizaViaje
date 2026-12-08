@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+target/
+certs/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.pem
+*.key
+.DS_Store
+session-ses_*.md

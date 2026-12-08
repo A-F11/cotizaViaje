@@ -1,0 +1,84 @@
+name: cotizaviaje
+
+services:
+  cotizaviaje-db:
+    image: mysql:8.4
+    container_name: cotizaviaje-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${ENV_DB_NAME}
+      MYSQL_USER: ${ENV_DB_USER}
+      MYSQL_PASSWORD: ${ENV_DB_PASS}
+      MYSQL_ROOT_PASSWORD: ${ENV_DB_ROOT_PASS}
+    volumes:
+      - cotizaviaje-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "3306:3306"
+    networks:
+      - cotizaviaje-net
+
+  cotizaviaje-back:
+    build:
+      context: ./service
+    container_name: cotizaviaje-back
+    restart: unless-stopped
+    environment:
+      DC_SERVER_PORT: ${ENV_SERVER_PORT}
+      ENV_DB_HOST: cotizaviaje-db
+      ENV_DB_PORT: 3306
+      ENV_DB_NAME: ${ENV_DB_NAME}
+      ENV_DB_USER: ${ENV_DB_USER}
+      ENV_DB_PASS: ${ENV_DB_PASS}
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASS: ${ADMIN_PASS}
+      SUPERADMIN_USER: ${SUPERADMIN_USER}
+      SUPERADMIN_PASS: ${SUPERADMIN_PASS}
+      OPERADOR_USER: ${OPERADOR_USER}
+      OPERADOR_PASS: ${OPERADOR_PASS}
+    depends_on:
+      cotizaviaje-db:
+        condition: service_healthy
+    networks:
+      - cotizaviaje-net
+
+  cotizaviaje-front:
+    build:
+      context: ./client
+    container_name: cotizaviaje-front
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    depends_on:
+      - cotizaviaje-back
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./certs:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    networks:
+      - cotizaviaje-net
+
+  certbot:
+    image: certbot/certbot
+    container_name: cotizaviaje-certbot
+    profiles: ["tools"]
+    volumes:
+      - ./certs:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    command: certonly --webroot -w /var/www/certbot -d ${DOMAIN} --email ${CERT_EMAIL} --agree-tos --no-eff-email
+    networks:
+      - cotizaviaje-net
+
+volumes:
+  cotizaviaje-data:
+  certbot-www:
+
+networks:
+  cotizaviaje-net:
+    driver: bridge

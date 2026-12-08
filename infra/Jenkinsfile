@@ -1,0 +1,48 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Validar IaC') {
+            steps {
+                dir('infra/terraform') {
+                    sh 'terraform fmt -check'
+                    sh 'terraform init -input=false'
+                    sh 'terraform validate'
+                }
+            }
+        }
+
+        stage('Plan') {
+            steps {
+                dir('infra/terraform') {
+                    sh 'terraform plan -input=false -out=tfplan'
+                }
+            }
+        }
+
+        stage('Aplicar y desplegar') {
+            when {
+                branch 'main'
+            }
+            steps {
+                dir('infra/terraform') {
+                    sh 'terraform apply -input=false -auto-approve tfplan'
+                }
+                sshagent(credentials: ['ec2-ssh']) {
+                    withCredentials([string(credentialsId: 'ec2-host', variable: 'EC2_HOST'), string(credentialsId: 'ssh-user', variable: 'SSH_USER')]) {
+                        sh '''
+                            ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${EC2_HOST} \
+                              "cd /opt/cotizaviaje && git pull origin main && docker compose pull && docker compose up -d"
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}

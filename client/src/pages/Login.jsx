@@ -34,7 +34,7 @@ export default function Login({ onLogin }) {
           </div>
         </div>
 
-        <h1>Bienvenido de vuelta</h1>
+        <h1>Bienvenido a CotizaViaje</h1>
         <p className="muted">Inicia sesión para cotizar y dar seguimiento a tus viajes.</p>
 
         <form onSubmit={submit}>

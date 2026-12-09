@@ -28,6 +28,38 @@ services:
       - test-net
       - prod-net
 
+  cotizaviaje-db-init:
+    image: mysql:8.4
+    container_name: cotizaviaje-db-init
+    restart: "no"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS}
+      TEST_DB_NAME: ${TEST_DB_NAME}
+      TEST_DB_USER: ${TEST_DB_USER}
+      TEST_DB_PASS: ${TEST_DB_PASS}
+      PROD_DB_NAME: ${PROD_DB_NAME}
+      PROD_DB_USER: ${PROD_DB_USER}
+      PROD_DB_PASS: ${PROD_DB_PASS}
+    entrypoint:
+      - bash
+      - -c
+      - |
+        mysql -h cotizaviaje-db -uroot -p"$$MYSQL_ROOT_PASSWORD" <<SQL
+        CREATE DATABASE IF NOT EXISTS $$TEST_DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+        CREATE DATABASE IF NOT EXISTS $$PROD_DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+        CREATE USER IF NOT EXISTS '$$TEST_DB_USER'@'%' IDENTIFIED BY '$$TEST_DB_PASS';
+        CREATE USER IF NOT EXISTS '$$PROD_DB_USER'@'%' IDENTIFIED BY '$$PROD_DB_PASS';
+        GRANT ALL PRIVILEGES ON $$TEST_DB_NAME.* TO '$$TEST_DB_USER'@'%';
+        GRANT ALL PRIVILEGES ON $$PROD_DB_NAME.* TO '$$PROD_DB_USER'@'%';
+        FLUSH PRIVILEGES;
+        SQL
+    depends_on:
+      cotizaviaje-db:
+        condition: service_healthy
+    networks:
+      - test-net
+      - prod-net
+
   cotizaviaje-back-test:
     build:
       context: ./service
@@ -49,6 +81,8 @@ services:
     depends_on:
       cotizaviaje-db:
         condition: service_healthy
+      cotizaviaje-db-init:
+        condition: service_completed_successfully
     networks:
       - test-net
 
@@ -87,6 +121,8 @@ services:
     depends_on:
       cotizaviaje-db:
         condition: service_healthy
+      cotizaviaje-db-init:
+        condition: service_completed_successfully
     networks:
       - prod-net
 

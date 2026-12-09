@@ -6,55 +6,152 @@ services:
     container_name: cotizaviaje-db
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${ENV_DB_NAME}
-      MYSQL_USER: ${ENV_DB_USER}
-      MYSQL_PASSWORD: ${ENV_DB_PASS}
-      MYSQL_ROOT_PASSWORD: ${ENV_DB_ROOT_PASS}
+      MYSQL_DATABASE: ${TEST_DB_NAME}
+      MYSQL_USER: ${TEST_DB_USER}
+      MYSQL_PASSWORD: ${TEST_DB_PASS}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS}
+      TEST_DB_NAME: ${TEST_DB_NAME}
+      TEST_DB_USER: ${TEST_DB_USER}
+      TEST_DB_PASS: ${TEST_DB_PASS}
+      PROD_DB_NAME: ${PROD_DB_NAME}
+      PROD_DB_USER: ${PROD_DB_USER}
+      PROD_DB_PASS: ${PROD_DB_PASS}
     volumes:
       - cotizaviaje-data:/var/lib/mysql
+      - ./infra/mysql-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 5s
       timeout: 5s
       retries: 20
-    ports:
-      - "3306:3306"
     networks:
-      - cotizaviaje-net
+      - test-net
+      - prod-net
 
-  cotizaviaje-back:
-    build:
-      context: ./service
-    container_name: cotizaviaje-back
-    restart: unless-stopped
+  cotizaviaje-db-init:
+    image: mysql:8.4
+    container_name: cotizaviaje-db-init
+    restart: "no"
     environment:
-      DC_SERVER_PORT: ${ENV_SERVER_PORT}
-      ENV_DB_HOST: cotizaviaje-db
-      ENV_DB_PORT: 3306
-      ENV_DB_NAME: ${ENV_DB_NAME}
-      ENV_DB_USER: ${ENV_DB_USER}
-      ENV_DB_PASS: ${ENV_DB_PASS}
-      ADMIN_USER: ${ADMIN_USER}
-      ADMIN_PASS: ${ADMIN_PASS}
-      SUPERADMIN_USER: ${SUPERADMIN_USER}
-      SUPERADMIN_PASS: ${SUPERADMIN_PASS}
-      OPERADOR_USER: ${OPERADOR_USER}
-      OPERADOR_PASS: ${OPERADOR_PASS}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS}
+      TEST_DB_NAME: ${TEST_DB_NAME}
+      TEST_DB_USER: ${TEST_DB_USER}
+      TEST_DB_PASS: ${TEST_DB_PASS}
+      PROD_DB_NAME: ${PROD_DB_NAME}
+      PROD_DB_USER: ${PROD_DB_USER}
+      PROD_DB_PASS: ${PROD_DB_PASS}
+    entrypoint:
+      - bash
+      - -c
+      - |
+        mysql -h cotizaviaje-db -uroot -p"$$MYSQL_ROOT_PASSWORD" <<SQL
+        CREATE DATABASE IF NOT EXISTS $$TEST_DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+        CREATE DATABASE IF NOT EXISTS $$PROD_DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+        CREATE USER IF NOT EXISTS '$$TEST_DB_USER'@'%' IDENTIFIED BY '$$TEST_DB_PASS';
+        CREATE USER IF NOT EXISTS '$$PROD_DB_USER'@'%' IDENTIFIED BY '$$PROD_DB_PASS';
+        GRANT ALL PRIVILEGES ON $$TEST_DB_NAME.* TO '$$TEST_DB_USER'@'%';
+        GRANT ALL PRIVILEGES ON $$PROD_DB_NAME.* TO '$$PROD_DB_USER'@'%';
+        FLUSH PRIVILEGES;
+        SQL
     depends_on:
       cotizaviaje-db:
         condition: service_healthy
     networks:
-      - cotizaviaje-net
+      - test-net
+      - prod-net
 
-  cotizaviaje-front:
+  cotizaviaje-back-test:
+    build:
+      context: ./service
+    container_name: cotizaviaje-back-test
+    restart: unless-stopped
+    environment:
+      DC_SERVER_PORT: 8080
+      ENV_DB_HOST: cotizaviaje-db
+      ENV_DB_PORT: 3306
+      ENV_DB_NAME: ${TEST_DB_NAME}
+      ENV_DB_USER: ${TEST_DB_USER}
+      ENV_DB_PASS: ${TEST_DB_PASS}
+      ADMIN_USER: ${TEST_ADMIN_USER}
+      ADMIN_PASS: ${TEST_ADMIN_PASS}
+      SUPERADMIN_USER: ${TEST_SUPERADMIN_USER}
+      SUPERADMIN_PASS: ${TEST_SUPERADMIN_PASS}
+      OPERADOR_USER: ${TEST_OPERADOR_USER}
+      OPERADOR_PASS: ${TEST_OPERADOR_PASS}
+    depends_on:
+      cotizaviaje-db:
+        condition: service_healthy
+      cotizaviaje-db-init:
+        condition: service_completed_successfully
+    networks:
+      - test-net
+
+  cotizaviaje-front-test:
     build:
       context: ./client
-    container_name: cotizaviaje-front
+      args:
+        VITE_BASE: /test/
+    container_name: cotizaviaje-front-test
+    restart: unless-stopped
+    environment:
+      BASE_PATH: /test/
+    depends_on:
+      - cotizaviaje-back-test
+    networks:
+      - test-net
+
+  cotizaviaje-back-prod:
+    build:
+      context: ./service
+    container_name: cotizaviaje-back-prod
+    restart: unless-stopped
+    environment:
+      DC_SERVER_PORT: 8080
+      ENV_DB_HOST: cotizaviaje-db
+      ENV_DB_PORT: 3306
+      ENV_DB_NAME: ${PROD_DB_NAME}
+      ENV_DB_USER: ${PROD_DB_USER}
+      ENV_DB_PASS: ${PROD_DB_PASS}
+      ADMIN_USER: ${PROD_ADMIN_USER}
+      ADMIN_PASS: ${PROD_ADMIN_PASS}
+      SUPERADMIN_USER: ${PROD_SUPERADMIN_USER}
+      SUPERADMIN_PASS: ${PROD_SUPERADMIN_PASS}
+      OPERADOR_USER: ${PROD_OPERADOR_USER}
+      OPERADOR_PASS: ${PROD_OPERADOR_PASS}
+    depends_on:
+      cotizaviaje-db:
+        condition: service_healthy
+      cotizaviaje-db-init:
+        condition: service_completed_successfully
+    networks:
+      - prod-net
+
+  cotizaviaje-front-prod:
+    build:
+      context: ./client
+      args:
+        VITE_BASE: /
+    container_name: cotizaviaje-front-prod
+    restart: unless-stopped
+    environment:
+      BASE_PATH: /
+    depends_on:
+      - cotizaviaje-back-prod
+    networks:
+      - prod-net
+
+  cotizaviaje-proxy:
+    build:
+      context: ./infra/proxy
+    container_name: cotizaviaje-proxy
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}
     depends_on:
-      - cotizaviaje-back
+      - cotizaviaje-front-test
+      - cotizaviaje-front-prod
+      - cotizaviaje-back-test
+      - cotizaviaje-back-prod
     ports:
       - "80:80"
       - "443:443"
@@ -62,7 +159,8 @@ services:
       - ./certs:/etc/letsencrypt
       - certbot-www:/var/www/certbot
     networks:
-      - cotizaviaje-net
+      - test-net
+      - prod-net
 
   certbot:
     image: certbot/certbot
@@ -72,13 +170,13 @@ services:
       - ./certs:/etc/letsencrypt
       - certbot-www:/var/www/certbot
     command: certonly --webroot -w /var/www/certbot -d ${DOMAIN} --email ${CERT_EMAIL} --agree-tos --no-eff-email
-    networks:
-      - cotizaviaje-net
 
 volumes:
   cotizaviaje-data:
   certbot-www:
 
 networks:
-  cotizaviaje-net:
+  test-net:
+    driver: bridge
+  prod-net:
     driver: bridge

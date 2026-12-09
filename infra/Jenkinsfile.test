@@ -12,7 +12,13 @@ pipeline {
             }
         }
 
-        stage('Plan') {
+        stage('Plan de pruebas') {
+            when {
+                anyOf {
+                    branch 'develop'
+                    branch 'test'
+                }
+            }
             steps {
                 dir('infra/terraform') {
                     sh 'terraform plan -input=false -out=tfplan'
@@ -20,19 +26,22 @@ pipeline {
             }
         }
 
-        stage('Aplicar y desplegar') {
+        stage('Desplegar base y entorno test') {
             when {
-                branch 'main'
+                branch 'test'
             }
             steps {
-                dir('infra/terraform') {
-                    sh 'terraform apply -input=false -auto-approve tfplan'
-                }
                 sshagent(credentials: ['ec2-ssh']) {
-                    withCredentials([string(credentialsId: 'ec2-host', variable: 'EC2_HOST'), string(credentialsId: 'ssh-user', variable: 'SSH_USER')]) {
+                    withCredentials([
+                        string(credentialsId: 'ec2-host', variable: 'EC2_HOST'),
+                        string(credentialsId: 'ssh-user', variable: 'SSH_USER'),
+                        file(credentialsId: 'cotizaviaje-env', variable: 'ENV_FILE')
+                    ]) {
                         sh '''
+                            cp "$ENV_FILE" .env.despliegue
+                            scp -o StrictHostKeyChecking=accept-new .env.despliegue ${SSH_USER}@${EC2_HOST}:/opt/cotizaviaje/.env
                             ssh -o StrictHostKeyChecking=accept-new ${SSH_USER}@${EC2_HOST} \
-                              "cd /opt/cotizaviaje && git pull origin main && docker compose pull && docker compose up -d"
+                              "cd /opt/cotizaviaje && git pull origin test && bash infra/deploy.sh base"
                         '''
                     }
                 }

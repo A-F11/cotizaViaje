@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { api } from '../api'
+import { api, API } from '../api'
+import { entornoLabel } from '../utils'
 
 export default function Login({ onLogin }) {
   const [username, setUsername] = useState('')
@@ -65,7 +66,7 @@ export default function Login({ onLogin }) {
           </button>
         </form>
 
-        <p className="login-hint">Credenciales proporcionadas por el administrador.</p>
+        <p className="login-hint">Ambiente: {entornoLabel(API)} · Credenciales proporcionadas por el administrador.</p>
       </div>
     </div>
   )

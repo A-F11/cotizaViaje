@@ -32,6 +32,9 @@ export const noches = (inicio, fin) => {
   return Math.max(0, Math.round((b - a) / 86400000))
 }
 
+export const entornoLabel = (apiBase) =>
+  String(apiBase ?? '').includes('test') ? 'pruebas' : 'producción'
+
 export const estadoLabel = (estado) =>
   ({ BORRADOR: 'Borrador', ENVIADA: 'Enviada', GANADA: 'Ganada', PERDIDA: 'Perdida' }[estado] || estado)
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  entornoLabel,
   money,
   fecha,
   hoyISO,
@@ -12,6 +13,11 @@ import {
 } from './utils'
 
 describe('utilidades de cotizacion', () => {
+  it('identifica el ambiente segun la ruta de la API', () => {
+    expect(entornoLabel('/cotiza-test-api')).toBe('pruebas')
+    expect(entornoLabel('/cotiza-api')).toBe('producción')
+  })
+
   it('formatea montos en pesos mexicanos', () => {
     expect(money(1234.5)).toContain('1,234.50')
     expect(money(null)).toContain('0.00')

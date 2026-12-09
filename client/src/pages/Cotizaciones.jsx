@@ -70,7 +70,7 @@ export default function Cotizaciones() {
   }
 
   const copiarLink = async (cotizacion) => {
-    const url = `${window.location.origin}/p/${cotizacion.token}`
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}p/${cotizacion.token}`
     try {
       await navigator.clipboard.writeText(url)
       setMensaje('Enlace del cliente copiado')

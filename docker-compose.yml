@@ -1,182 +1,64 @@
-name: cotizaviaje
-
+# Despliegue de CotizaViaje (un proyecto de compose por ambiente: cotiza-test y cotiza-prod).
+# - Sin "ports": nada se publica en el host. Solo el proxy compartido (edge-proxy) recibe tráfico:
+#     /cotiza/      -> cotiza-prod-front   |  /cotiza-api/      -> cotiza-prod-back  (llega como /api/...)
+#     /cotiza-test/ -> cotiza-test-front   |  /cotiza-test-api/ -> cotiza-test-back
+# - Cada ambiente usa su PROPIA red (cotiza-<STAGE>-net), creada por scripts/preparar-red-y-bd.sh,
+#   a la que también se conectan edge-proxy y shared-mysql. Test y prod no se ven entre sí.
+# - Cada ambiente usa su propia base de datos y su propio usuario en el MySQL compartido.
+# - Las variables vienen del archivo del ambiente (en Jenkins: Secret file cotiza-env-test / cotiza-env-prod).
 services:
-  cotizaviaje-db:
-    image: mysql:8.4
-    container_name: cotizaviaje-db
+  backend:
+    build: ./service
+    container_name: cotiza-${STAGE:?Define STAGE (test o prod)}-back
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${TEST_DB_NAME}
-      MYSQL_USER: ${TEST_DB_USER}
-      MYSQL_PASSWORD: ${TEST_DB_PASS}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS}
-      TEST_DB_NAME: ${TEST_DB_NAME}
-      TEST_DB_USER: ${TEST_DB_USER}
-      TEST_DB_PASS: ${TEST_DB_PASS}
-      PROD_DB_NAME: ${PROD_DB_NAME}
-      PROD_DB_USER: ${PROD_DB_USER}
-      PROD_DB_PASS: ${PROD_DB_PASS}
-    volumes:
-      - cotizaviaje-data:/var/lib/mysql
-      - ./infra/mysql-init:/docker-entrypoint-initdb.d:ro
+      DC_SERVER_PORT: "8080"
+      ENV_DB_HOST: shared-mysql
+      ENV_DB_PORT: "3306"
+      ENV_DB_NAME: ${DB_NAME:?Define DB_NAME}
+      ENV_DB_USER: ${DB_USER:?Define DB_USER}
+      ENV_DB_PASS: ${DB_PASSWORD:?Define DB_PASSWORD}
+      # Usuarios iniciales: se crean al arrancar solo si no existen (no cambia contraseñas ya creadas).
+      ADMIN_USER: ${ADMIN_USER:?Define ADMIN_USER}
+      ADMIN_PASS: ${ADMIN_PASS:?Define ADMIN_PASS}
+      SUPERADMIN_USER: ${SUPERADMIN_USER:?Define SUPERADMIN_USER}
+      SUPERADMIN_PASS: ${SUPERADMIN_PASS:?Define SUPERADMIN_PASS}
+      OPERADOR_USER: ${OPERADOR_USER:?Define OPERADOR_USER}
+      OPERADOR_PASS: ${OPERADOR_PASS:?Define OPERADOR_PASS}
+      # test y prod comparten dominio: cada ambiente usa su propia cookie de sesión.
+      SERVER_SERVLET_SESSION_COOKIE_NAME: COTIZA_${STAGE}_SESSION
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+      SERVER_SERVLET_SESSION_COOKIE_SAME_SITE: lax
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:MaxMetaspaceSize=128m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+    mem_limit: 448m
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 5s
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP || exit 1"]
+      interval: 10s
       timeout: 5s
-      retries: 20
-    networks:
-      - test-net
-      - prod-net
+      retries: 6
+      start_period: 120s
+    networks: [app]
 
-  cotizaviaje-db-init:
-    image: mysql:8.4
-    container_name: cotizaviaje-db-init
-    restart: "no"
-    environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS}
-      TEST_DB_NAME: ${TEST_DB_NAME}
-      TEST_DB_USER: ${TEST_DB_USER}
-      TEST_DB_PASS: ${TEST_DB_PASS}
-      PROD_DB_NAME: ${PROD_DB_NAME}
-      PROD_DB_USER: ${PROD_DB_USER}
-      PROD_DB_PASS: ${PROD_DB_PASS}
-    entrypoint:
-      - bash
-      - -c
-      - |
-        mysql -h cotizaviaje-db -uroot -p"$$MYSQL_ROOT_PASSWORD" <<SQL
-        CREATE DATABASE IF NOT EXISTS $$TEST_DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-        CREATE DATABASE IF NOT EXISTS $$PROD_DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-        CREATE USER IF NOT EXISTS '$$TEST_DB_USER'@'%' IDENTIFIED BY '$$TEST_DB_PASS';
-        CREATE USER IF NOT EXISTS '$$PROD_DB_USER'@'%' IDENTIFIED BY '$$PROD_DB_PASS';
-        GRANT ALL PRIVILEGES ON $$TEST_DB_NAME.* TO '$$TEST_DB_USER'@'%';
-        GRANT ALL PRIVILEGES ON $$PROD_DB_NAME.* TO '$$PROD_DB_USER'@'%';
-        FLUSH PRIVILEGES;
-        SQL
-    depends_on:
-      cotizaviaje-db:
-        condition: service_healthy
-    networks:
-      - test-net
-      - prod-net
-
-  cotizaviaje-back-test:
-    build:
-      context: ./service
-    container_name: cotizaviaje-back-test
-    restart: unless-stopped
-    environment:
-      DC_SERVER_PORT: 8080
-      ENV_DB_HOST: cotizaviaje-db
-      ENV_DB_PORT: 3306
-      ENV_DB_NAME: ${TEST_DB_NAME}
-      ENV_DB_USER: ${TEST_DB_USER}
-      ENV_DB_PASS: ${TEST_DB_PASS}
-      ADMIN_USER: ${TEST_ADMIN_USER}
-      ADMIN_PASS: ${TEST_ADMIN_PASS}
-      SUPERADMIN_USER: ${TEST_SUPERADMIN_USER}
-      SUPERADMIN_PASS: ${TEST_SUPERADMIN_PASS}
-      OPERADOR_USER: ${TEST_OPERADOR_USER}
-      OPERADOR_PASS: ${TEST_OPERADOR_PASS}
-    depends_on:
-      cotizaviaje-db:
-        condition: service_healthy
-      cotizaviaje-db-init:
-        condition: service_completed_successfully
-    networks:
-      - test-net
-
-  cotizaviaje-front-test:
+  frontend:
     build:
       context: ./client
       args:
-        VITE_BASE: /test/
-    container_name: cotizaviaje-front-test
+        VITE_BASE: ${PUBLIC_BASE:?Define PUBLIC_BASE}
+        VITE_API_URL: ${PUBLIC_API:?Define PUBLIC_API}
+    container_name: cotiza-${STAGE}-front
     restart: unless-stopped
-    environment:
-      BASE_PATH: /test/
     depends_on:
-      - cotizaviaje-back-test
-    networks:
-      - test-net
-
-  cotizaviaje-back-prod:
-    build:
-      context: ./service
-    container_name: cotizaviaje-back-prod
-    restart: unless-stopped
-    environment:
-      DC_SERVER_PORT: 8080
-      ENV_DB_HOST: cotizaviaje-db
-      ENV_DB_PORT: 3306
-      ENV_DB_NAME: ${PROD_DB_NAME}
-      ENV_DB_USER: ${PROD_DB_USER}
-      ENV_DB_PASS: ${PROD_DB_PASS}
-      ADMIN_USER: ${PROD_ADMIN_USER}
-      ADMIN_PASS: ${PROD_ADMIN_PASS}
-      SUPERADMIN_USER: ${PROD_SUPERADMIN_USER}
-      SUPERADMIN_PASS: ${PROD_SUPERADMIN_PASS}
-      OPERADOR_USER: ${PROD_OPERADOR_USER}
-      OPERADOR_PASS: ${PROD_OPERADOR_PASS}
-    depends_on:
-      cotizaviaje-db:
+      backend:
         condition: service_healthy
-      cotizaviaje-db-init:
-        condition: service_completed_successfully
-    networks:
-      - prod-net
-
-  cotizaviaje-front-prod:
-    build:
-      context: ./client
-      args:
-        VITE_BASE: /
-    container_name: cotizaviaje-front-prod
-    restart: unless-stopped
-    environment:
-      BASE_PATH: /
-    depends_on:
-      - cotizaviaje-back-prod
-    networks:
-      - prod-net
-
-  cotizaviaje-proxy:
-    build:
-      context: ./infra/proxy
-    container_name: cotizaviaje-proxy
-    restart: unless-stopped
-    environment:
-      DOMAIN: ${DOMAIN}
-    depends_on:
-      - cotizaviaje-front-test
-      - cotizaviaje-front-prod
-      - cotizaviaje-back-test
-      - cotizaviaje-back-prod
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./certs:/etc/letsencrypt
-      - certbot-www:/var/www/certbot
-    networks:
-      - test-net
-      - prod-net
-
-  certbot:
-    image: certbot/certbot
-    container_name: cotizaviaje-certbot
-    profiles: ["tools"]
-    volumes:
-      - ./certs:/etc/letsencrypt
-      - certbot-www:/var/www/certbot
-    command: certonly --webroot -w /var/www/certbot -d ${DOMAIN} --email ${CERT_EMAIL} --agree-tos --no-eff-email
-
-volumes:
-  cotizaviaje-data:
-  certbot-www:
+    mem_limit: 32m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    networks: [app]
 
 networks:
-  test-net:
-    driver: bridge
-  prod-net:
-    driver: bridge
+  app:
+    name: cotiza-${STAGE}-net
+    external: true

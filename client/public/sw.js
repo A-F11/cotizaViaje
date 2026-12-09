@@ -1,4 +1,4 @@
-const CACHE = 'cotizaviaje-v2'
+const CACHE = 'cotizaviaje-v3'
 const RECURSOS = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png']
 
 self.addEventListener('install', (event) => {
@@ -18,7 +18,7 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('fetch', (event) => {
-  const esApi = event.request.url.startsWith(new URL('/api/', self.location.origin).href)
+  const esApi = new URL(event.request.url).pathname.includes('/api/')
 
   if (event.request.method !== 'GET') {
     if (!esApi) return

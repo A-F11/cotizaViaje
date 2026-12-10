@@ -579,18 +579,18 @@ input[type="checkbox"] {
   place-items: center;
   padding: 24px;
   background:
-    radial-gradient(circle at 15% 20%, rgba(244, 114, 182, 0.30), transparent 45%),
-    radial-gradient(circle at 85% 80%, rgba(219, 39, 119, 0.20), transparent 45%),
-    #fff1f5;
+    radial-gradient(circle at 15% 20%, rgba(13, 148, 136, 0.22), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(15, 118, 110, 0.18), transparent 45%),
+    #eef4f6;
 }
 
 .login-card {
   width: min(420px, 100%);
   background: var(--surface);
-  border: 1px solid #fbcfe8;
+  border: 1px solid var(--line);
   border-radius: 20px;
   padding: 28px;
-  box-shadow: 0 24px 60px rgba(190, 24, 93, 0.15);
+  box-shadow: 0 24px 60px rgba(15, 63, 58, 0.15);
 }
 
 .login-brand {
@@ -598,14 +598,12 @@ input[type="checkbox"] {
 }
 
 .login-brand .brand-mark {
-  background: #fce7f3;
-  color: #be185d;
+  background: var(--accent-soft);
 }
 
 .login-card h1 {
   font-size: 1.4rem;
   margin-bottom: 6px;
-  color: #9d174d;
 }
 
 .login-card form {
@@ -620,20 +618,6 @@ input[type="checkbox"] {
   font-size: 0.8rem;
   color: var(--muted);
   text-align: center;
-}
-
-.login-card input:focus {
-  border-color: #db2777;
-}
-
-.login-card .btn-accent {
-  background: #db2777;
-  border-color: #db2777;
-}
-
-.login-card .btn-accent:hover {
-  background: #be185d;
-  border-color: #be185d;
 }
 
 /* Document */

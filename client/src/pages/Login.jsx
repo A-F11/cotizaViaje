@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { api, API } from '../api'
-import { entornoLabel } from '../utils'
+import { api } from '../api'
 
 export default function Login({ onLogin }) {
   const [username, setUsername] = useState('')
@@ -26,17 +25,6 @@ export default function Login({ onLogin }) {
   return (
     <div className="login-page">
       <div className="login-card">
-        <div className="brand login-brand">
-          <span className="brand-mark">CV</span>
-          <div>
-            <strong>CotizaViaje</strong>
-            <small>Asesoría de viajes</small>
-          </div>
-        </div>
-
-        <h1>Bienvenido a CotizaViaje</h1>
-        <p className="muted">Inicia sesión para cotizar y dar seguimiento a tus viajes.</p>
-
         <form onSubmit={submit}>
           <label className="field">
             <span>Usuario</span>
@@ -65,8 +53,6 @@ export default function Login({ onLogin }) {
             {cargando ? 'Entrando…' : 'Entrar'}
           </button>
         </form>
-
-        <p className="login-hint">Ambiente: {entornoLabel(API)} · Credenciales proporcionadas por el administrador.</p>
       </div>
     </div>
   )
